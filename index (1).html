@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0d12">
+<title>FPS Toolkit — Sensitivity, Reaction &amp; Crosshair Lab</title>
+
+<style>
+/* ==========================================================================
+   FPS Toolkit — design tokens
+   ========================================================================== */
+:root {
+  --bg: #0b0d12;
+  --card: #131720;
+  --card-2: #181d28;
+  --line: #222a38;
+  --line-strong: #2f394c;
+  --text: #e8edf5;
+  --muted: #8693a8;
+  --dim: #556073;
+  --cyan: #22e5ff;
+  --emerald: #34f5a0;
+  --red: #ff4d5e;
+  --amber: #ffb84d;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  background:
+    linear-gradient(rgba(34, 229, 255, .035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(34, 229, 255, .035) 1px, transparent 1px) 0 0 / 44px 44px,
+    radial-gradient(1000px 520px at 85% -10%, rgba(34, 229, 255, .09), transparent 60%),
+    radial-gradient(800px 480px at -5% 105%, rgba(52, 245, 160, .06), transparent 60%),
+    var(--bg);
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* ==========================================================================
+   Layout
+   ========================================================================== */
+.app { max-width: 1120px; margin: 0 auto; padding: 26px 20px 60px; }
+
+.topbar {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; margin-bottom: 24px; padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.logo {
+  font-family: var(--mono);
+  font-weight: 800;
+  font-size: clamp(1.4rem, 4vw, 1.9rem);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.logo b { color: var(--cyan); font-weight: 800; text-shadow: 0 0 18px rgba(34, 229, 255, .55); }
+.tagline { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.tag-right { font-family: var(--mono); font-size: 11.5px; color: var(--dim); text-align: right; letter-spacing: .08em; text-transform: uppercase; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.span-2 { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  .grid { grid-template-columns: 1fr; }
+  .tag-right { display: none; }
+}
+
+/* Cards: sharp corners with a notched neon corner accent */
+.card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 22px;
+  min-width: 0;
+}
+.card::before, .card::after {
+  content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none;
+}
+.card::before { top: -1px; left: -1px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+.card::after  { bottom: -1px; right: -1px; border-bottom: 2px solid var(--emerald); border-right: 2px solid var(--emerald); }
+
+.card-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
+.card-idx { font-family: var(--mono); font-size: 12px; color: var(--cyan); letter-spacing: .1em; }
+.card-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.card-sub { margin-left: auto; color: var(--dim); font-size: 12px; font-family: var(--mono); }
+
+/* ==========================================================================
+   Form controls
+   ========================================================================== */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > span, .label {
+  font-size: 11.5px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .1em; font-weight: 600;
+}
+.input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 15px;
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34, 229, 255, .14); }
+.input.invalid { border-color: var(--red); }
+select.input { appearance: none; padding-right: 30px; font-family: var(--sans);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px; background-repeat: no-repeat; }
+select.input option { background: var(--card); }
+
+.btn {
+  border: 1px solid var(--line-strong);
+  background: var(--card-2);
+  border-radius: 3px;
+  padding: 9px 14px;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  transition: border-color .2s var(--ease), color .2s var(--ease), background .2s var(--ease), transform .12s var(--ease);
+}
+.btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--cyan); border-color: var(--cyan); color: #04141a; }
+.btn-primary:hover { background: #5af0ff; color: #04141a; }
+.btn-ghost { background: transparent; }
+
+/* ==========================================================================
+   Tool 1 — Sensitivity converter
+   ========================================================================== */
+.swap-row { display: flex; align-items: flex-end; gap: 10px; grid-column: 1 / -1; }
+.swap-row .field { flex: 1; }
+.swap-btn { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; flex: none; }
+.swap-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.hero-out {
+  margin-top: 18px; padding: 16px 18px;
+  background: linear-gradient(135deg, rgba(34, 229, 255, .09), rgba(52, 245, 160, .05));
+  border: 1px solid rgba(34, 229, 255, .35);
+  border-radius: 3px;
+}
+.hero-out .label { color: var(--cyan); }
+.hero-num {
+  font-family: var(--mono); font-weight: 700;
+  font-size: clamp(2rem, 7vw, 2.8rem); line-height: 1.1;
+  color: var(--text); text-shadow: 0 0 22px rgba(34, 229, 255, .35);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.hero-meta { color: var(--muted); font-size: 12.5px; font-family: var(--mono); }
+
+.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 11px 13px; min-width: 0; }
+.stat .label { display: block; margin-bottom: 2px; }
+.stat .val { font-family: var(--mono); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat .unit { color: var(--dim); font-size: 12px; margin-left: 3px; }
+.stat.accent .val { color: var(--emerald); }
+.footnote { margin: 14px 0 0; font-size: 12px; color: var(--dim); font-family: var(--mono); }
+
+/* ==========================================================================
+   Tool 2 — Reaction benchmark
+   ========================================================================== */
+.react-box {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; text-align: center;
+  min-height: 250px; padding: 20px;
+  border: 2px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  /* No colour transition: the green flash must appear instantly for fair timing. */
+}
+.react-box .big { font-family: var(--mono); font-weight: 800; font-size: clamp(1.7rem, 6vw, 2.6rem); letter-spacing: .04em; text-transform: uppercase; }
+.react-box .small { font-size: 13px; color: var(--muted); }
+.react-box[data-state="idle"]    { border-color: var(--cyan); }
+.react-box[data-state="idle"] .big { color: var(--cyan); }
+.react-box[data-state="waiting"] { background: #b3121f; border-color: #ff5a67; }
+.react-box[data-state="waiting"] .small, .react-box[data-state="early"] .small { color: rgba(255, 255, 255, .8); }
+.react-box[data-state="ready"]   { background: #12ff6a; border-color: #b6ffd0; color: #02210f; }
+.react-box[data-state="ready"] .big { color: #02210f; font-size: clamp(2.2rem, 8vw, 3.4rem); }
+.react-box[data-state="early"]   { background: #7a2d00; border-color: var(--amber); }
+.react-box[data-state="early"] .big { color: var(--amber); }
+.react-box[data-state="result"]  { border-color: var(--emerald); }
+.react-box[data-state="result"] .big { color: var(--emerald); font-size: clamp(2.4rem, 9vw, 3.6rem); text-shadow: 0 0 22px rgba(52, 245, 160, .4); }
+
+.react-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+.history { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; min-height: 34px; }
+.history .label { margin-right: 4px; }
+.chip { font-family: var(--mono); font-size: 13px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--bg); }
+.chip.best { border-color: var(--emerald); color: var(--emerald); }
+.chip.empty { color: var(--dim); border-style: dashed; }
+.react-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.tier { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+
+/* ==========================================================================
+   Tool 3 — Crosshair lab
+   ========================================================================== */
+.lab { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; }
+@media (max-width: 900px) { .lab { grid-template-columns: 1fr; } }
+
+.preview-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.canvas-frame { position: relative; border: 1px solid var(--line-strong); border-radius: 3px; overflow: hidden; background: #000; }
+#xh-canvas { display: block; width: 100%; aspect-ratio: 16 / 10; }
+.canvas-tag { position: absolute; left: 10px; top: 8px; font-family: var(--mono); font-size: 11px; color: rgba(255, 255, 255, .6); letter-spacing: .1em; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+
+.seg { display: inline-grid; grid-auto-flow: column; border: 1px solid var(--line-strong); border-radius: 3px; overflow: hidden; }
+.seg button { border: 0; background: var(--bg); color: var(--muted); padding: 8px 18px; font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; transition: background .2s var(--ease), color .2s var(--ease); }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button[aria-pressed="true"] { background: var(--cyan); color: #04141a; }
+.preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+.controls { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.slider-row { display: grid; grid-template-columns: 82px 1fr 36px; align-items: center; gap: 10px; }
+.slider-row .label { margin: 0; }
+.slider-row output { font-family: var(--mono); font-size: 13px; text-align: right; color: var(--cyan); }
+
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; --pct: 0%; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 0; background: linear-gradient(to right, var(--cyan) var(--pct), var(--line-strong) var(--pct)); }
+input[type="range"]::-moz-range-track { height: 4px; background: var(--line-strong); }
+input[type="range"]::-moz-range-progress { height: 4px; background: var(--cyan); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 18px; margin-top: -7px; border-radius: 2px; background: var(--text); border: 0; box-shadow: 0 0 0 3px var(--card); }
+input[type="range"]::-moz-range-thumb { width: 12px; height: 18px; border-radius: 2px; background: var(--text); border: 0; box-shadow: 0 0 0 3px var(--card); }
+
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.switch { position: relative; width: 44px; height: 22px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch .track { position: absolute; inset: 0; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 3px; transition: all .2s var(--ease); }
+.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; background: var(--muted); border-radius: 2px; transition: all .2s var(--ease); }
+.switch input:checked + .track { border-color: var(--emerald); background: rgba(52, 245, 160, .12); }
+.switch input:checked + .track::after { transform: translateX(22px); background: var(--emerald); }
+.switch input:focus-visible + .track { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+input[type="color"] { -webkit-appearance: none; appearance: none; width: 44px; height: 32px; padding: 0; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--bg); cursor: pointer; }
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 3px; }
+input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 1px; }
+input[type="color"]::-moz-color-swatch { border: 0; border-radius: 1px; }
+.hex { font-family: var(--mono); font-size: 13px; color: var(--muted); text-transform: uppercase; }
+.swatches { display: flex; gap: 6px; margin-left: auto; }
+.swatch { width: 22px; height: 22px; border-radius: 3px; border: 1px solid var(--line-strong); padding: 0; transition: transform .15s var(--ease); }
+.swatch:hover { transform: scale(1.15); }
+
+.actions { display: flex; gap: 10px; margin-top: 4px; }
+.actions .btn-primary { flex: 1; }
+
+.config-out {
+  margin: 14px 0 0; padding: 12px 14px; max-height: 190px; overflow: auto;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
+  font-family: var(--mono); font-size: 12px; line-height: 1.55; color: var(--muted);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* Toast */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px);
+  background: var(--card-2); border: 1px solid var(--emerald); color: var(--emerald);
+  border-radius: 3px; padding: 10px 18px;
+  font-family: var(--mono); font-size: 13px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s var(--ease), transform .25s var(--ease);
+  z-index: 20;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.err { border-color: var(--red); color: var(--red); }
+
+.footer { margin-top: 28px; text-align: center; font-family: var(--mono); font-size: 11.5px; color: var(--dim); letter-spacing: .06em; }
+
+@media (max-width: 480px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .slider-row { grid-template-columns: 70px 1fr 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div>
+      <div class="logo">FPS<b>//</b>Toolkit</div>
+      <div class="tagline">Sensitivity converter · reaction benchmark · crosshair lab</div>
+    </div>
+    <div class="tag-right">Valorant · CS2 · Apex · OW2</div>
+  </header>
+
+  <main class="grid">
+
+    <!-- ===================== TOOL 1: SENSITIVITY & eDPI ===================== -->
+    <section class="card" aria-labelledby="t1">
+      <div class="card-head">
+        <span class="card-idx">01</span>
+        <h2 class="card-title" id="t1">Sensitivity &amp; eDPI</h2>
+      </div>
+
+      <div class="form-grid">
+        <label class="field"><span>Mouse DPI</span>
+          <input class="input" id="cv-dpi" type="number" min="1" step="any" inputmode="decimal" value="800">
+        </label>
+        <label class="field"><span>In-game sensitivity</span>
+          <input class="input" id="cv-sens" type="number" min="0" step="any" inputmode="decimal" value="0.35">
+        </label>
+
+        <div class="swap-row">
+          <label class="field"><span>Source game</span>
+            <select class="input" id="cv-from"></select>
+          </label>
+          <button class="btn swap-btn" id="cv-swap" type="button" title="Swap games (keeps your aim identical)" aria-label="Swap source and target games">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></svg>
+          </button>
+          <label class="field"><span>Target game</span>
+            <select class="input" id="cv-to"></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="hero-out" aria-live="polite">
+        <span class="label">Converted sensitivity</span>
+        <div class="hero-num" id="out-sens">—</div>
+        <div class="hero-meta" id="out-route">&nbsp;</div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><span class="label">eDPI (source)</span><span class="val" id="out-edpi">—</span></div>
+        <div class="stat"><span class="label">eDPI (target)</span><span class="val" id="out-edpi-t">—</span></div>
+        <div class="stat accent"><span class="label">Swipe distance</span><span class="val"><span id="out-cm">—</span><span class="unit">cm / 360°</span></span></div>
+        <div class="stat accent"><span class="label">Swipe distance</span><span class="val"><span id="out-in">—</span><span class="unit">in / 360°</span></span></div>
+      </div>
+
+      <p class="footnote" id="cv-yaw"></p>
+    </section>
+
+    <!-- ===================== TOOL 2: REACTION BENCHMARK ===================== -->
+    <section class="card" aria-labelledby="t2">
+      <div class="card-head">
+        <span class="card-idx">02</span>
+        <h2 class="card-title" id="t2">Reaction benchmark</h2>
+        <span class="card-sub">Esc = cancel</span>
+      </div>
+
+      <div class="react-box" id="react-box" role="button" tabindex="0" data-state="idle" aria-label="Reaction test area">
+        <div class="big" id="react-big">Click to Start</div>
+        <div class="small" id="react-small">Wait for green, then click as fast as you can.</div>
+      </div>
+
+      <div class="react-stats">
+        <div class="stat accent"><span class="label">Best</span><span class="val"><span id="r-best">—</span><span class="unit">ms</span></span></div>
+        <div class="stat"><span class="label">Average (last 5)</span><span class="val"><span id="r-avg">—</span><span class="unit">ms</span></span></div>
+      </div>
+
+      <div class="history" id="r-history" aria-label="Last 5 attempts"></div>
+
+      <div class="react-foot">
+        <span class="tier" id="r-tier">&nbsp;</span>
+        <button class="btn btn-ghost" id="r-clear" type="button">Clear stats</button>
+      </div>
+    </section>
+
+    <!-- ========================= TOOL 3: CROSSHAIR LAB ====================== -->
+    <section class="card span-2" aria-labelledby="t3">
+      <div class="card-head">
+        <span class="card-idx">03</span>
+        <h2 class="card-title" id="t3">Live crosshair lab</h2>
+        <span class="card-sub">1 unit = 1 in-game px</span>
+      </div>
+
+      <div class="lab">
+        <!-- Preview -->
+        <div class="preview-wrap">
+          <div class="canvas-frame">
+            <canvas id="xh-canvas" aria-label="Crosshair preview"></canvas>
+            <span class="canvas-tag" id="xh-tag">DARK MAP</span>
+          </div>
+          <div class="preview-bar">
+            <div class="seg" role="group" aria-label="Preview background">
+              <button type="button" id="bg-dark" aria-pressed="true">Dark</button>
+              <button type="button" id="bg-light" aria-pressed="false">Light</button>
+            </div>
+            <div class="slider-row" style="grid-template-columns:auto 130px 28px;">
+              <span class="label">Zoom</span>
+              <input type="range" id="xh-zoom" min="1" max="8" step="1" value="4" aria-label="Preview zoom">
+              <output id="xh-zoom-o">4×</output>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+          <div class="slider-row"><span class="label">Length</span>
+            <input type="range" id="xh-length" min="0" max="20" step="1" value="6"><output id="xh-length-o">6</output></div>
+          <div class="slider-row"><span class="label">Thickness</span>
+            <input type="range" id="xh-thickness" min="1" max="10" step="1" value="2"><output id="xh-thickness-o">2</output></div>
+          <div class="slider-row"><span class="label">Gap</span>
+            <input type="range" id="xh-gap" min="0" max="20" step="1" value="4"><output id="xh-gap-o">4</output></div>
+
+          <div class="toggle-row"><span class="label">Center dot</span>
+            <span class="switch"><input type="checkbox" id="xh-dot" aria-label="Center dot"><span class="track"></span></span></div>
+          <div class="toggle-row"><span class="label">Outline</span>
+            <span class="switch"><input type="checkbox" id="xh-outline" aria-label="Outline" checked><span class="track"></span></span></div>
+
+          <div class="color-row">
+            <span class="label">Color</span>
+            <input type="color" id="xh-color" value="#34f5a0" aria-label="Crosshair color">
+            <span class="hex" id="xh-hex">#34F5A0</span>
+            <span class="swatches" id="xh-swatches"></span>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-primary" id="xh-copy" type="button">Copy config</button>
+            <button class="btn btn-ghost" id="xh-reset" type="button">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <pre class="config-out" id="xh-config" aria-label="Config preview"></pre>
+    </section>
+  </main>
+
+  <div class="footer">FPS//TOOLKIT · runs fully offline · settings saved in your browser</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================================================================
+   FPS Toolkit — single-file app (no external dependencies)
+   Modules:  helpers · Converter · Reaction · Crosshair
+   ============================================================================ */
+(() => {
+  'use strict';
+
+  /* ---------- Helpers ------------------------------------------------------ */
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  const num = (v, fallback) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : fallback);
+  /** Round to `d` decimals and drop trailing zeros (0.3500 -> "0.35"). */
+  const trim = (n, d) => String(+n.toFixed(d));
+
+  /** localStorage wrapper: JSON in/out and never throws (private mode, quota…). */
+  const Store = {
+    prefix: 'fpsToolkit.',
+    get(key, fallback) {
+      try {
+        const raw = localStorage.getItem(this.prefix + key);
+        return raw == null ? fallback : JSON.parse(raw);
+      } catch { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem(this.prefix + key, JSON.stringify(value)); } catch { /* ignore */ }
+    }
+  };
+
+  /** Paint the filled portion of a range slider (used by the CSS gradient track). */
+  const paintRange = (el) =>
+    el.style.setProperty('--pct', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+
+  const toastEl = $('#toast');
+  let toastTimer = null;
+  function toast(msg, isError = false) {
+    toastEl.textContent = msg;
+    toastEl.classList.toggle('err', isError);
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  /* ==========================================================================
+     TOOL 1 — Sensitivity & eDPI converter
+
+     Every supported game turns mouse counts into rotation as:
+         degrees = counts × sensitivity × yaw
+     so two games feel identical when (sensitivity × yaw) is identical:
+         targetSens = sourceSens × sourceYaw ÷ targetYaw
+     Physical distance for a full turn:
+         inches/360 = 360 ÷ (yaw × sensitivity × DPI)      cm = inches × 2.54
+     ========================================================================== */
+  const Converter = (() => {
+    const GAMES = {
+      valorant: { name: 'Valorant',      yaw: 0.07   },
+      cs2:      { name: 'CS2',           yaw: 0.022  },
+      apex:     { name: 'Apex Legends',  yaw: 0.022  },
+      ow2:      { name: 'Overwatch 2',   yaw: 0.0066 }
+    };
+
+    const els = {
+      dpi: $('#cv-dpi'), sens: $('#cv-sens'), from: $('#cv-from'), to: $('#cv-to'), swap: $('#cv-swap'),
+      outSens: $('#out-sens'), route: $('#out-route'), edpi: $('#out-edpi'), edpiT: $('#out-edpi-t'),
+      cm: $('#out-cm'), inch: $('#out-in'), yaw: $('#cv-yaw')
+    };
+
+    // Fill both dropdowns from the game table.
+    for (const sel of [els.from, els.to]) {
+      for (const [id, g] of Object.entries(GAMES)) sel.add(new Option(g.name, id));
+    }
+
+    // Restore saved inputs (validated against the game table).
+    const saved = Store.get('converter', {});
+    els.dpi.value  = num(saved.dpi, 800);
+    els.sens.value = num(saved.sens, 0.35);
+    els.from.value = GAMES[saved.from] ? saved.from : 'valorant';
+    els.to.value   = GAMES[saved.to]   ? saved.to   : 'cs2';
+
+    /** Pure conversion maths — returns null when the inputs aren't usable. */
+    function compute(dpi, sens, fromId, toId) {
+      if (!(dpi > 0) || !(sens > 0)) return null;
+      const a = GAMES[fromId], b = GAMES[toId];
+      const converted = sens * a.yaw / b.yaw;
+      const inches = 360 / (a.yaw * sens * dpi);
+      return {
+        converted,
+        edpi: dpi * sens,
+        edpiTarget: dpi * converted,
+        inches,
+        cm: inches * 2.54
+      };
+    }
+
+    function render() {
+      const dpi = els.dpi.valueAsNumber, sens = els.sens.valueAsNumber;
+      const from = els.from.value, to = els.to.value;
+      els.dpi.classList.toggle('invalid', !(dpi > 0));
+      els.sens.classList.toggle('invalid', !(sens > 0));
+
+      const r = compute(dpi, sens, from, to);
+      els.yaw.textContent = `yaw: ${GAMES[from].name} ${GAMES[from].yaw} → ${GAMES[to].name} ${GAMES[to].yaw}`;
+
+      if (!r) {
+        for (const k of ['outSens', 'edpi', 'edpiT', 'cm', 'inch']) els[k].textContent = '—';
+        els.route.innerHTML = '&nbsp;';
+        return;
+      }
+      els.outSens.textContent = trim(r.converted, 4);
+      els.route.textContent = `${GAMES[from].name} ${trim(sens, 4)}  →  ${GAMES[to].name}`;
+      els.edpi.textContent  = trim(r.edpi, 1);
+      els.edpiT.textContent = trim(r.edpiTarget, 1);
+      els.cm.textContent    = r.cm.toFixed(2);
+      els.inch.textContent  = r.inches.toFixed(2);
+
+      Store.set('converter', { dpi, sens, from, to });
+    }
+
+    for (const el of [els.dpi, els.sens, els.from, els.to]) el.addEventListener('input', render);
+
+    // Swap games and carry the converted value over, so your aim stays identical.
+    els.swap.addEventListener('click', () => {
+      const r = compute(els.dpi.valueAsNumber, els.sens.valueAsNumber, els.from.value, els.to.value);
+      const f = els.from.value;
+      els.from.value = els.to.value;
+      els.to.value = f;
+      if (r) els.sens.value = trim(r.converted, 4);
+      render();
+    });
+
+    render();
+    return { compute };
+  })();
+
+  /* ==========================================================================
+     TOOL 2 — Reaction time benchmark
+     States: idle → waiting (red) → ready (green) → result
+                         ↘ early ("Too Soon!") if clicked while red
+     ========================================================================== */
+  const Reaction = (() => {
+    const box = $('#react-box');
+    const big = $('#react-big');
+    const small = $('#react-small');
+    const elBest = $('#r-best');
+    const elAvg = $('#r-avg');
+    const elHist = $('#r-history');
+    const elTier = $('#r-tier');
+
+    const MIN_DELAY = 1500, MAX_DELAY = 4500;  // random wait before green (ms)
+    const LOCKOUT = 300;                       // ignore accidental double-clicks right after a round ends
+
+    // Persisted data: last 5 valid attempts + all-time best.
+    const saved = Store.get('reaction', {});
+    let history = Array.isArray(saved.history) ? saved.history.filter(Number.isFinite).slice(-5) : [];
+    let best = Number.isFinite(saved.best) ? saved.best : null;
+
+    let state = 'idle';
+    let waitTimer = null;
+    let greenAt = 0;        // performance.now() timestamp of the frame where green appeared
+    let lockUntil = 0;
+
+    const persist = () => Store.set('reaction', { history, best });
+
+    function setBox(next, title, sub) {
+      state = next;
+      box.dataset.state = next;
+      big.textContent = title;
+      small.textContent = sub;
+    }
+
+    function tierFor(ms) {
+      if (ms < 160) return 'Inhuman. Check your cables.';
+      if (ms < 200) return 'Elite reflexes.';
+      if (ms < 250) return 'Fast — better than most.';
+      if (ms < 320) return 'Average. Warm up and go again.';
+      return 'Slow start — keep practicing.';
+    }
+
+    function renderStats() {
+      elBest.textContent = best == null ? '—' : best;
+      elAvg.textContent = history.length ? Math.round(history.reduce((a, b) => a + b, 0) / history.length) : '—';
+
+      elHist.textContent = '';
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = 'Last 5';
+      elHist.appendChild(label);
+
+      if (!history.length) {
+        const c = document.createElement('span');
+        c.className = 'chip empty';
+        c.textContent = 'no attempts yet';
+        elHist.appendChild(c);
+      } else {
+        // Newest first; highlight the fastest of the displayed attempts.
+        const fastest = Math.min(...history);
+        [...history].reverse().forEach(ms => {
+          const c = document.createElement('span');
+          c.className = 'chip' + (ms === fastest ? ' best' : '');
+          c.textContent = ms + ' ms';
+          elHist.appendChild(c);
+        });
+      }
+    }
+
+    function begin() {
+      setBox('waiting', 'Wait for Green...', 'Don’t click yet.');
+      const delay = MIN_DELAY + Math.random() * (MAX_DELAY - MIN_DELAY);
+      waitTimer = setTimeout(() => {
+        setBox('ready', 'CLICK NOW!', '');
+        // Record the time at the next animation frame — the moment green is actually painted.
+        requestAnimationFrame(() => { greenAt = performance.now(); });
+      }, delay);
+    }
+
+    function cancel() {
+      clearTimeout(waitTimer);
+      waitTimer = null;
+      greenAt = 0;
+      setBox('idle', 'Click to Start', 'Wait for green, then click as fast as you can.');
+      elTier.innerHTML = '&nbsp;';
+    }
+
+    /** Handles every press (mouse, touch, or keyboard) on the box. */
+    function press() {
+      const now = performance.now();
+      if (now < lockUntil) return;
+
+      switch (state) {
+        case 'idle':
+        case 'early':
+        case 'result':
+          begin();
+          break;
+
+        case 'waiting':
+          clearTimeout(waitTimer);
+          lockUntil = now + LOCKOUT;
+          setBox('early', 'Too Soon!', 'You clicked before green. Click to try again.');
+          elTier.textContent = 'False start — not counted.';
+          break;
+
+        case 'ready': {
+          if (!greenAt) return;                       // green not painted yet (sub-frame window)
+          const ms = Math.round(now - greenAt);
+          lockUntil = now + LOCKOUT;
+          history.push(ms);
+          history = history.slice(-5);
+          if (best == null || ms < best) best = ms;
+          persist();
+          setBox('result', ms + ' ms', 'Click to go again.');
+          elTier.textContent = tierFor(ms);
+          renderStats();
+          break;
+        }
+      }
+    }
+
+    // pointerdown (not click) so the measurement isn't delayed by button-release.
+    box.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      press();
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (!e.repeat) press();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && (state === 'waiting' || state === 'ready')) cancel();
+    });
+
+    $('#r-clear').addEventListener('click', () => {
+      history = []; best = null; persist(); renderStats();
+      elTier.innerHTML = '&nbsp;';
+      toast('Stats cleared');
+    });
+
+    renderStats();
+  })();
+
+  /* ==========================================================================
+     TOOL 3 — Live crosshair lab
+     ========================================================================== */
+  const Crosshair = (() => {
+    const DEFAULTS = {
+      length: 6, thickness: 2, gap: 4,
+      dot: false, outline: true,
+      color: '#34f5a0', bg: 'dark', zoom: 4
+    };
+    const SWATCHES = ['#34f5a0', '#22e5ff', '#ffffff', '#ffe14d', '#ff4dd2', '#ff4d5e'];
+
+    const canvas = $('#xh-canvas');
+    const ctx = canvas.getContext('2d');
+    const els = {
+      length: $('#xh-length'), thickness: $('#xh-thickness'), gap: $('#xh-gap'), zoom: $('#xh-zoom'),
+      dot: $('#xh-dot'), outline: $('#xh-outline'), color: $('#xh-color'), hex: $('#xh-hex'),
+      bgDark: $('#bg-dark'), bgLight: $('#bg-light'), tag: $('#xh-tag'),
+      config: $('#xh-config'), copy: $('#xh-copy'), reset: $('#xh-reset'), swatches: $('#xh-swatches')
+    };
+
+    // Load + sanitise saved settings.
+    const saved = Store.get('crosshair', {});
+    const cfg = {
+      length:    clamp(Math.round(num(saved.length, DEFAULTS.length)), 0, 20),
+      thickness: clamp(Math.round(num(saved.thickness, DEFAULTS.thickness)), 1, 10),
+      gap:       clamp(Math.round(num(saved.gap, DEFAULTS.gap)), 0, 20),
+      zoom:      clamp(Math.round(num(saved.zoom, DEFAULTS.zoom)), 1, 8),
+      dot:       typeof saved.dot === 'boolean' ? saved.dot : DEFAULTS.dot,
+      outline:   typeof saved.outline === 'boolean' ? saved.outline : DEFAULTS.outline,
+      color:     /^#[0-9a-f]{6}$/i.test(saved.color || '') ? saved.color.toLowerCase() : DEFAULTS.color,
+      bg:        saved.bg === 'light' ? 'light' : 'dark'
+    };
+
+    /* ----- Backdrop: a simple stylised "map" so contrast can be judged ------ */
+    function drawBackdrop(w, h, theme) {
+      const light = theme === 'light';
+      const horizon = Math.round(h * 0.55);
+
+      // Sky / back wall
+      const wall = ctx.createLinearGradient(0, 0, 0, horizon);
+      wall.addColorStop(0, light ? '#bfe2ff' : '#1d2433');
+      wall.addColorStop(1, light ? '#f4efe0' : '#121722');
+      ctx.fillStyle = wall;
+      ctx.fillRect(0, 0, w, horizon);
+
+      // Floor
+      const floor = ctx.createLinearGradient(0, horizon, 0, h);
+      floor.addColorStop(0, light ? '#d8cdb4' : '#10141c');
+      floor.addColorStop(1, light ? '#efe6d0' : '#06080c');
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, horizon, w, h - horizon);
+
+      // Perspective floor lines
+      ctx.strokeStyle = light ? 'rgba(80, 70, 50, .18)' : 'rgba(120, 160, 220, .10)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = -8; i <= 8; i++) {
+        ctx.moveTo(w / 2 + i * w * 0.02, horizon);
+        ctx.lineTo(w / 2 + i * w * 0.2, h);
+      }
+      for (let i = 1; i <= 5; i++) {
+        const y = horizon + (h - horizon) * Math.pow(i / 5, 2);
+        ctx.moveTo(0, y); ctx.lineTo(w, y);
+      }
+      ctx.stroke();
+
+      // Crates / walls
+      const box = (x, y, bw, bh, fill, edge) => {
+        ctx.fillStyle = fill; ctx.fillRect(x, y, bw, bh);
+        ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, bw - 2, bh - 2);
+      };
+      box(w * 0.06, horizon - h * 0.16, w * 0.16, h * 0.2, light ? '#ffffff' : '#2a3347', light ? '#c9c2b0' : '#3b4660');
+      box(w * 0.74, horizon - h * 0.26, w * 0.2, h * 0.3, light ? '#f0f0f0' : '#232b3d', light ? '#b9b3a2' : '#36425c');
+      box(w * 0.28, horizon - h * 0.07, w * 0.09, h * 0.1, light ? '#e8dcc0' : '#303a52', light ? '#b8a982' : '#44527a');
+
+      // Bright window strip (stress-tests visibility of light crosshairs)
+      ctx.fillStyle = light ? '#ffffff' : '#9fdcff';
+      ctx.fillRect(w * 0.44, horizon - h * 0.3, w * 0.12, h * 0.1);
+
+      // Enemy silhouette
+      const ex = w * 0.62, ey = horizon - h * 0.02;
+      ctx.fillStyle = light ? '#8d2b2b' : '#b13a46';
+      ctx.fillRect(ex - w * 0.018, ey - h * 0.1, w * 0.036, h * 0.14);
+      ctx.beginPath(); ctx.arc(ex, ey - h * 0.125, h * 0.03, 0, Math.PI * 2); ctx.fill();
+    }
+
+    /* ----- Crosshair drawing ------------------------------------------------ */
+    function draw() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      drawBackdrop(w, h, cfg.bg);
+
+      const z = cfg.zoom;
+      const cx = Math.round(w / 2), cy = Math.round(h / 2);
+      const L = cfg.length * z, T = cfg.thickness * z, G = cfg.gap * z, O = z; // O = 1px outline
+
+      // All rectangles that make up the crosshair (x, y, width, height).
+      const rects = [];
+      if (L > 0) {
+        rects.push([cx - G - L, cy - T / 2, L, T]);   // left arm
+        rects.push([cx + G,     cy - T / 2, L, T]);   // right arm
+        rects.push([cx - T / 2, cy - G - L, T, L]);   // top arm
+        rects.push([cx - T / 2, cy + G,     T, L]);   // bottom arm
+      }
+      if (cfg.dot) rects.push([cx - T / 2, cy - T / 2, T, T]);
+
+      const snap = (r) => r.map(Math.round);          // keep edges crisp on the pixel grid
+
+      // Outline first (all of it), then colour on top, so outlines never cover neighbouring arms.
+      if (cfg.outline) {
+        ctx.fillStyle = 'rgba(0, 0, 0, .9)';
+        for (const r of rects) {
+          const [x, y, rw, rh] = snap(r);
+          ctx.fillRect(x - O, y - O, rw + 2 * O, rh + 2 * O);
+        }
+      }
+      ctx.fillStyle = cfg.color;
+      for (const r of rects) ctx.fillRect(...snap(r));
+    }
+
+    /* ----- Config export ---------------------------------------------------- */
+    /** A real, working CSS crosshair (5 gradient layers + optional outline via drop-shadow). */
+    function buildConfig() {
+      const { length: L, thickness: T, gap: G, color: c } = cfg;
+      const size = 2 * (G + L) + T;
+      const layer = (pos, sz) => `linear-gradient(${c}, ${c}) ${pos} / ${sz} no-repeat`;
+      const layers = [];
+      if (L > 0) {
+        layers.push(layer('0 50%',    `${L}px ${T}px`));   // left
+        layers.push(layer('100% 50%', `${L}px ${T}px`));   // right
+        layers.push(layer('50% 0',    `${T}px ${L}px`));   // top
+        layers.push(layer('50% 100%', `${T}px ${L}px`));   // bottom
+      }
+      if (cfg.dot) layers.push(layer('50% 50%', `${T}px ${T}px`));
+
+      const css = [
+        '.crosshair {',
+        '  position: fixed; top: 50%; left: 50%;',
+        `  width: ${size}px; height: ${size}px;`,
+        '  transform: translate(-50%, -50%);',
+        '  pointer-events: none;',
+        layers.length ? `  background:\n    ${layers.join(',\n    ')};` : '  background: none;',
+        cfg.outline
+          ? '  filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000)\n          drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);'
+          : null,
+        '}'
+      ].filter(Boolean).join('\n');
+
+      const json = JSON.stringify({
+        color: c, length: L, thickness: T, gap: G, centerDot: cfg.dot, outline: cfg.outline
+      });
+
+      return [
+        'FPS TOOLKIT — CROSSHAIR CONFIG',
+        `color:       ${c.toUpperCase()}`,
+        `length:      ${L}`,
+        `thickness:   ${T}`,
+        `gap:         ${G}`,
+        `center dot:  ${cfg.dot ? 'on' : 'off'}`,
+        `outline:     ${cfg.outline ? 'on' : 'off'}`,
+        '',
+        '/* CSS (1 unit = 1px) */',
+        css,
+        '',
+        '/* JSON */',
+        json
+      ].join('\n');
+    }
+
+    /* ----- UI sync ---------------------------------------------------------- */
+    function syncUI() {
+      for (const k of ['length', 'thickness', 'gap', 'zoom']) {
+        els[k].value = cfg[k];
+        paintRange(els[k]);
+        $('#xh-' + k + '-o').textContent = k === 'zoom' ? cfg[k] + '×' : cfg[k];
+      }
+      els.dot.checked = cfg.dot;
+      els.outline.checked = cfg.outline;
+      els.color.value = cfg.color;
+      els.hex.textContent = cfg.color;
+      els.bgDark.setAttribute('aria-pressed', String(cfg.bg === 'dark'));
+      els.bgLight.setAttribute('aria-pressed', String(cfg.bg === 'light'));
+      els.tag.textContent = cfg.bg === 'dark' ? 'DARK MAP' : 'LIGHT MAP';
+    }
+
+    function update() {
+      syncUI();
+      draw();
+      els.config.textContent = buildConfig();
+      Store.set('crosshair', cfg);
+    }
+
+    // Sliders
+    for (const k of ['length', 'thickness', 'gap', 'zoom']) {
+      els[k].addEventListener('input', () => { cfg[k] = Number(els[k].value); update(); });
+    }
+    // Toggles
+    els.dot.addEventListener('change', () => { cfg.dot = els.dot.checked; update(); });
+    els.outline.addEventListener('change', () => { cfg.outline = els.outline.checked; update(); });
+    // Colour picker + swatches
+    els.color.addEventListener('input', () => { cfg.color = els.color.value.toLowerCase(); update(); });
+    SWATCHES.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'swatch'; b.style.background = c;
+      b.setAttribute('aria-label', 'Use color ' + c); b.title = c;
+      b.addEventListener('click', () => { cfg.color = c; update(); });
+      els.swatches.appendChild(b);
+    });
+    // Background toggle
+    els.bgDark.addEventListener('click', () => { cfg.bg = 'dark'; update(); });
+    els.bgLight.addEventListener('click', () => { cfg.bg = 'light'; update(); });
+    // Reset
+    els.reset.addEventListener('click', () => { Object.assign(cfg, DEFAULTS); update(); toast('Crosshair reset'); });
+
+    // Copy config (Clipboard API with a textarea fallback for file:// / older browsers)
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove();
+      return ok;
+    }
+    els.copy.addEventListener('click', async () => {
+      const ok = await copyText(buildConfig());
+      toast(ok ? 'Config copied to clipboard' : 'Copy failed — select the text below', !ok);
+    });
+
+    // Keep the canvas sharp when its size changes.
+    if ('ResizeObserver' in window) new ResizeObserver(draw).observe(canvas);
+    else window.addEventListener('resize', draw);
+
+    update();
+  })();
+})();
+</script>
+</body>
+</html>
